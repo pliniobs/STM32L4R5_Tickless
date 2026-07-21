@@ -38,8 +38,10 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 
-#define App_LPTIMER_OS_TICK_INTERVAL_MS 1U
-#define App_LPTIMER_MAX_PERIOD 0xFFFFU
+#define OS_TICK_TIMER_FREQUENCY_HZ 32768U                                                                           // The frequency of the timer used for the OS tick interrupt (HSE = 32768 kHz)
+#define OS_TICK_TIMER_PRESCALER 32U                                                                                 // The prescaler value for the timer used for the OS tick interrupt
+#define OS_TICK_TIMER_PERIOD (uint32_t)(OS_TICK_TIMER_FREQUENCY_HZ / OS_TICK_TIMER_PRESCALER / configTICK_RATE_HZ)  // The period value for the timer used for the OS tick interrupt
+#define OS_TICK_MAX_PERIOD 0xFFFF                                                                                   // The maximum period value for the timer used for the OS tick interrupt
 
 /* USER CODE END PD */
 
@@ -82,26 +84,22 @@ void MX_FREERTOS_Init(void); /* (MISRA C 2004 rule 8.1) */
 
 /* USER CODE BEGIN VPORT_SUPPORT_TICKS_AND_SLEEP */
 void vPortSetupTimerInterrupt(void) {
-  __HAL_DBGMCU_FREEZE_LPTIM1(); // Stop the LPTIM1 while debugging
-  HAL_LPTIM_TimeOut_Start_IT(&hlptim1, App_LPTIMER_MAX_PERIOD, App_LPTIMER_OS_TICK_INTERVAL_MS);
-  // SysTick->CTRL = 0; // Ensure the systick is disabled
+  __HAL_DBGMCU_FREEZE_LPTIM1();  // Stop the LPTIM1 while debugging
+  prvStartTickInterruptTimer();  // Start the LPTIM1 timer to generate an interrupt every OS_TICK_TIMER_PERIOD ticks
 }
 void HAL_LPTIM_CompareMatchCallback(LPTIM_HandleTypeDef *hlptim) {
   if (xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED) {
-    /* Call tick handler */
-    xPortSysTickHandler();
-    HAL_LPTIM_TimeOut_Start_IT(&hlptim1, App_LPTIMER_MAX_PERIOD, App_LPTIMER_OS_TICK_INTERVAL_MS);
+    xPortSysTickHandler();         // Call the FreeRTOS tick handler to increment the tick count and perform context switching if necessary
+    prvStartTickInterruptTimer();  // Restart the LPTIM1 timer to generate an interrupt every OS_TICK_TIMER_PERIOD ticks
     ucTickFlag = pdFALSE;
   }
 }
-__weak void vPortSuppressTicksAndSleep(TickType_t xExpectedIdleTime) {
+void vPortSuppressTicksAndSleep(TickType_t xExpectedIdleTime) {
   int32_t ulLowPowerTimeAfterSleep = 0;
   eSleepModeStatus eSleepStatus;
 
   /* Read the current time from a time source that will remain operational
      while the microcontroller is in a low power state. */
-  // ulLowPowerTimeBeforeSleep = ulGetExternalTime();
-
   /* Stop the timer that is generating the tick interrupt. */
   prvStopTickInterruptTimer();
 
@@ -148,6 +146,7 @@ __weak void vPortSuppressTicksAndSleep(TickType_t xExpectedIdleTime) {
       /* Stop the timer that is generating the tick interrupt. */
       prvStopTickInterruptTimer();
 
+      /* Check if the tick interrupt has already executed while the microcontroller was in a low power state.*/
       if (ucTickFlag != pdTRUE) {
         if (ulLowPowerTimeAfterSleep > xExpectedIdleTime)
           ulLowPowerTimeAfterSleep = xExpectedIdleTime;
@@ -194,10 +193,10 @@ void prvStopTickInterruptTimer(void) {
   NVIC_ClearPendingIRQ(LPTIM1_IRQn);
 }
 void prvStartTickInterruptTimer(void) {
-  HAL_LPTIM_TimeOut_Start_IT(&hlptim1, App_LPTIMER_MAX_PERIOD, App_LPTIMER_OS_TICK_INTERVAL_MS);
+  HAL_LPTIM_TimeOut_Start_IT(&hlptim1, OS_TICK_TIMER_PERIOD, OS_TICK_TIMER_PERIOD);
 }
 void prvSetWakeTimeInterrupt(TickType_t xExpectedIdleTime) {
-  HAL_LPTIM_TimeOut_Start_IT(&hlptim1, App_LPTIMER_MAX_PERIOD, App_LPTIMER_OS_TICK_INTERVAL_MS * xExpectedIdleTime);  // Start the LPTIM1 timer to generate an interrupt after xExpectedIdleTime ticks
+  HAL_LPTIM_TimeOut_Start_IT(&hlptim1, OS_TICK_TIMER_PERIOD, OS_TICK_TIMER_PERIOD * xExpectedIdleTime);  // Start the LPTIM1 timer to generate an interrupt after xExpectedIdleTime ticks
 }
 /* USER CODE END VPORT_SUPPORT_TICKS_AND_SLEEP */
 
