@@ -16,35 +16,17 @@
 #include "main.h"
 #include "stm32l4xx_hal.h"
 
+#define LPTUART_RX_TX_BUFFER_SIZE 32
+UART_HandleTypeDef hlpuart1;
+uint8_t RX_Data;
+uint8_t RX_Buffer[LPTUART_RX_TX_BUFFER_SIZE];
+uint16_t RX_Buffer_Counter = 0;
+
 static void prvLEDBlueTask(void *pvParameters);
 static void prvLEDGreenTask(void *pvParameters);
 static void prvLOADTask(void *pvParameters);
+void Configure_UART(void);
 
-/**
- * @brief   Suppress the RTOS tick and enter a low‑power STOP1 state.
- *
- * This function is called from the FreeRTOS kernel when the scheduler
- * determines that the system can remain idle for at least
- * \c xExpectedIdleTime tick periods.  The normal SysTick interrupt is
- * stopped and the 16‑bit LPTIM1 peripheral is programmed to generate a
- * wake‑up interrupt after the requested number of ticks.  The CPU is then
- * put into STOP1 mode using HAL_PWREx_EnterSTOP1Mode().
- *
- * When the device wakes (either because the LPTIM interrupt occurred or
- * some other interrupt fired), the clock configuration is restored, the
- * number of complete ticks that elapsed while sleeping is calculated and
- * added to the kernel tick count with vTaskStepTick(), and the SysTick
- * timer is restarted.  If a task becomes ready while sleep preparations
- * are under way, sleep is aborted and the function returns without
- * entering low‑power mode.
- *
- * @param[in] xExpectedIdleTime Number of tick periods that the kernel
- *            expects the system to be idle; limited to 0xFFFF to fit the
- *            LPTIM timeout register.
- *
- * @note    The code assumes a 1024 Hz LPTIM clock (prescaler = 1024).
- *          Adjust the conversion calculations if the clock setup changes.
- */
 void App_Init(void) {
   /* Create the queue receive task as described in the comments at the top
   of this    file. */
@@ -107,6 +89,8 @@ void App_Init(void) {
                   NULL) != pdPASS) {
     while (1);
   }
+
+  Configure_UART();
 }
 
 static void prvLEDBlueTask(void *pvParameters) {
@@ -133,12 +117,12 @@ static void prvLEDGreenTask(void *pvParameters) {
 
 static void prvLOADTask(void *pvParameters) {
   for (;;) {
-    vTaskDelay(pdMS_TO_TICKS(5000));
-
     /* Simulate load */
     HAL_GPIO_WritePin(BSP_LED_Red_GPIO_Port, BSP_LED_Red_Pin, GPIO_PIN_SET);
-    HAL_Delay(5000);
+    HAL_Delay(2000);
     HAL_GPIO_WritePin(BSP_LED_Red_GPIO_Port, BSP_LED_Red_Pin, GPIO_PIN_RESET);
+
+    vTaskDelay(pdMS_TO_TICKS(5000));
   }
 }
 
@@ -146,4 +130,103 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
   if (GPIO_Pin == GPIO_PIN_13) {
     HAL_GPIO_TogglePin(BSP_LED_Blue_GPIO_Port, BSP_LED_Blue_Pin);
   }
+}
+
+void Configure_UART(void) {
+  GPIO_InitTypeDef GPIO_InitStruct = {0};
+  RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
+  UART_WakeUpTypeDef WakeUpSelection = {
+      .WakeUpEvent = UART_WAKEUP_ON_STARTBIT};
+  /** Initializes the peripherals clock
+   */
+  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_LPUART1;
+  PeriphClkInit.Lpuart1ClockSelection = RCC_LPUART1CLKSOURCE_LSE;
+  if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK) {
+    Error_Handler();
+  }
+
+  /* LPUART1 clock enable */
+  __HAL_RCC_LPUART1_CLK_ENABLE();
+
+  __HAL_RCC_GPIOG_CLK_ENABLE();
+  HAL_PWREx_EnableVddIO2();
+  /**LPUART1 GPIO Configuration
+  PG7     ------> LPUART1_TX
+  PG8     ------> LPUART1_RX
+  */
+  GPIO_InitStruct.Pin = GPIO_PIN_7 | GPIO_PIN_8;
+  GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+  GPIO_InitStruct.Alternate = GPIO_AF8_LPUART1;
+  HAL_GPIO_Init(GPIOG, &GPIO_InitStruct);
+
+  /* LPUART1 interrupt Init */
+  HAL_NVIC_SetPriority(LPUART1_IRQn, 5, 0);
+  HAL_NVIC_EnableIRQ(LPUART1_IRQn);
+
+  hlpuart1.Instance = LPUART1;
+  hlpuart1.Init.BaudRate = 9600;
+  hlpuart1.Init.WordLength = UART_WORDLENGTH_8B;
+  hlpuart1.Init.StopBits = UART_STOPBITS_1;
+  hlpuart1.Init.Parity = UART_PARITY_NONE;
+  hlpuart1.Init.Mode = UART_MODE_TX_RX;
+  hlpuart1.Init.HwFlowCtl = UART_HWCONTROL_NONE;
+  hlpuart1.Init.OneBitSampling = UART_ONE_BIT_SAMPLE_DISABLE;
+  hlpuart1.Init.ClockPrescaler = UART_PRESCALER_DIV1;
+  hlpuart1.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
+  hlpuart1.FifoMode = UART_FIFOMODE_DISABLE;
+  if (HAL_UART_Init(&hlpuart1) != HAL_OK) {
+    Error_Handler();
+  }
+  if (HAL_UARTEx_SetTxFifoThreshold(&hlpuart1, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK) {
+    Error_Handler();
+  }
+  if (HAL_UARTEx_SetRxFifoThreshold(&hlpuart1, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK) {
+    Error_Handler();
+  }
+  if (HAL_UARTEx_DisableFifoMode(&hlpuart1) != HAL_OK) {
+    Error_Handler();
+  }
+
+  /* define o evento de wake-up:
+   * especifica wake-up no bit de início */
+
+  if (HAL_UARTEx_StopModeWakeUpSourceConfig(&hlpuart1, WakeUpSelection) != HAL_OK) {
+    Error_Handler();
+  }
+
+  /* garante que nenhuma transferência LPUART esteja em andamento */
+  while (__HAL_UART_GET_FLAG(&hlpuart1, USART_ISR_BUSY) == SET);
+
+  /* garante que o LPUART esteja pronto para receber */
+  while (__HAL_UART_GET_FLAG(&hlpuart1, USART_ISR_REACK) == RESET);
+
+  /* Limpa a flag de Wake UP do LPUART */
+  __HAL_UART_CLEAR_FLAG(&hlpuart1, UART_CLEAR_WUF);
+
+  /* Habilita a interrupção de Wake UP do LPUART do modo STOP */
+  __HAL_UART_ENABLE_IT(&hlpuart1, UART_IT_WUF);
+
+  /* Mantém o clock UART habilitado no modo stop */
+  // HAL_UARTEx_EnableClockStopMode(&hlpuart1); --> se usar, aumenta o consumo de corrente
+
+  /* habilita o wake-up do MCU pelo LPUART */
+  HAL_UARTEx_EnableStopMode(&hlpuart1);
+
+  HAL_UART_Receive_IT(&hlpuart1, &RX_Data, 1);  // Start the data reception
+}
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
+  if (RX_Buffer_Counter < LPTUART_RX_TX_BUFFER_SIZE) {
+    RX_Buffer[RX_Buffer_Counter++] = RX_Data;
+  } else {
+    RX_Buffer_Counter = 0;
+  }
+
+  HAL_UART_Receive_IT(&hlpuart1, &RX_Data, 1);  // Restart the data reception
+}
+
+void LPUART1_IRQHandler(void) {
+  HAL_UART_IRQHandler(&hlpuart1);
 }

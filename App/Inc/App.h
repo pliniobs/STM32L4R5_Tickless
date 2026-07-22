@@ -7,5 +7,4 @@
  */
 void App_Init(void);
 
-
 #endif /* APP_H */

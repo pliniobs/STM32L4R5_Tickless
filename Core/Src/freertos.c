@@ -59,14 +59,6 @@
 static volatile uint8_t ucTickFlag = pdFALSE;
 
 /* USER CODE END Variables */
-/* Definitions for defaultTask */
-osThreadId_t defaultTaskHandle;
-const osThreadAttr_t defaultTask_attributes = {
-    .name = "defaultTask",
-    .stack_size = 128 * 4,
-    .priority = (osPriority_t)osPriorityNormal,
-};
-
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
 void prvStopTickInterruptTimer(void);
@@ -114,8 +106,7 @@ void vPortSuppressTicksAndSleep(TickType_t xExpectedIdleTime) {
     /* A task has been moved out of the Blocked state since this macro was
        executed, or a context switch is being held pending. Do not enter a
        sleep state. Restart the tick and exit the critical section. */
-    prvStartTickInterruptTimer();
-    __enable_irq();
+    __asm("NOP");
   } else {
     if (eSleepStatus == eNoTasksWaitingTimeout) {
       /* It is not necessary to configure an interrupt to bring the
@@ -168,18 +159,16 @@ void vPortSuppressTicksAndSleep(TickType_t xExpectedIdleTime) {
        after the prvSleep() calls. */
     __enable_irq();
 
-    /* Reconfigure the system clock */
-    SystemClock_Config();
-
     /* Restart the timer that is generating the tick interrupt. */
     prvStartTickInterruptTimer();
   }
 }
 void prvEnterSleepMode(void) {
   HAL_SuspendTick();
-  NVIC_ClearPendingIRQ(LPTIM1_IRQn);
   NVIC_ClearPendingIRQ(TIM6_DAC_IRQn);          // Clear the pending interrupt for TIM6 to avoid immediate wakeup from STOP mode
   HAL_PWREx_EnterSTOP1Mode(PWR_STOPENTRY_WFI);  // Enter STOP1 mode, will wake on LPTIM interrupt or any other enabled interrupt
+
+  SystemReconfigureClock();  // Reconfigure the system clock
   HAL_ResumeTick();
 }
 int32_t ulGetExternalTime(void) {
@@ -189,8 +178,8 @@ int32_t ulGetExternalTime(void) {
 }
 void prvStopTickInterruptTimer(void) {
   HAL_LPTIM_TimeOut_Stop_IT(&hlptim1);  // Stop the LPTIM1 timer that is generating the tick interrupt
-  __HAL_LPTIM_CLEAR_FLAG(&hlptim1, LPTIM_FLAG_CMPM | LPTIM_FLAG_ARRM);
-  NVIC_ClearPendingIRQ(LPTIM1_IRQn);
+  //__HAL_LPTIM_CLEAR_FLAG(&hlptim1, LPTIM_FLAG_CMPM | LPTIM_FLAG_ARRM);
+  // NVIC_ClearPendingIRQ(LPTIM1_IRQn);
 }
 void prvStartTickInterruptTimer(void) {
   HAL_LPTIM_TimeOut_Start_IT(&hlptim1, OS_TICK_TIMER_PERIOD, OS_TICK_TIMER_PERIOD);
@@ -198,65 +187,3 @@ void prvStartTickInterruptTimer(void) {
 void prvSetWakeTimeInterrupt(TickType_t xExpectedIdleTime) {
   HAL_LPTIM_TimeOut_Start_IT(&hlptim1, OS_TICK_TIMER_PERIOD, OS_TICK_TIMER_PERIOD * xExpectedIdleTime);  // Start the LPTIM1 timer to generate an interrupt after xExpectedIdleTime ticks
 }
-/* USER CODE END VPORT_SUPPORT_TICKS_AND_SLEEP */
-
-/**
- * @brief  FreeRTOS initialization
- * @param  None
- * @retval None
- */
-void MX_FREERTOS_Init(void) {
-  /* USER CODE BEGIN Init */
-
-  /* USER CODE END Init */
-
-  /* USER CODE BEGIN RTOS_MUTEX */
-  /* add mutexes, ... */
-  /* USER CODE END RTOS_MUTEX */
-
-  /* USER CODE BEGIN RTOS_SEMAPHORES */
-  /* add semaphores, ... */
-  /* USER CODE END RTOS_SEMAPHORES */
-
-  /* USER CODE BEGIN RTOS_TIMERS */
-  /* start timers, add new ones, ... */
-  /* USER CODE END RTOS_TIMERS */
-
-  /* USER CODE BEGIN RTOS_QUEUES */
-  /* add queues, ... */
-  /* USER CODE END RTOS_QUEUES */
-
-  /* Create the thread(s) */
-  /* creation of defaultTask */
-  defaultTaskHandle = osThreadNew(StartDefaultTask, NULL, &defaultTask_attributes);
-
-  /* USER CODE BEGIN RTOS_THREADS */
-  /* add threads, ... */
-
-  /* USER CODE END RTOS_THREADS */
-
-  /* USER CODE BEGIN RTOS_EVENTS */
-  /* add events, ... */
-  /* USER CODE END RTOS_EVENTS */
-}
-
-/* USER CODE BEGIN Header_StartDefaultTask */
-/**
- * @brief  Function implementing the defaultTask thread.
- * @param  argument: Not used
- * @retval None
- */
-/* USER CODE END Header_StartDefaultTask */
-void StartDefaultTask(void *argument) {
-  /* USER CODE BEGIN StartDefaultTask */
-  /* Infinite loop */
-  for (;;) {
-    osDelay(5000);
-  }
-  /* USER CODE END StartDefaultTask */
-}
-
-/* Private application code --------------------------------------------------*/
-/* USER CODE BEGIN Application */
-
-/* USER CODE END Application */
