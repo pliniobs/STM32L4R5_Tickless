@@ -4,12 +4,14 @@ enable_language(C ASM)
 
 #include directories of App
 set(App_Include_Dirs
-    ${CMAKE_CURRENT_SOURCE_DIR}/Inc
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/Inc
+    ${CMAKE_CURRENT_SOURCE_DIR}/Tickless_CTRL/Inc
 )
 
 #Source files of App
 set(App_Sources_Files
-    ${CMAKE_CURRENT_SOURCE_DIR}/Src/App.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/Src/App.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/Tickless_CTRL/Src/freertos_tickless_ctrl.c
 )
 
 # Add sources to executable
