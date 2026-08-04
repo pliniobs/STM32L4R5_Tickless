@@ -64,12 +64,6 @@ void SystemReconfigureClock(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
-#define BSP_LED_Red_Pin GPIO_PIN_14
-#define BSP_LED_Red_GPIO_Port GPIOB
-#define BSP_LED_Green_Pin GPIO_PIN_7
-#define BSP_LED_Green_GPIO_Port GPIOC
-#define BSP_LED_Blue_Pin GPIO_PIN_7
-#define BSP_LED_Blue_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 

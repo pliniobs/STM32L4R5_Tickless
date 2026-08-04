@@ -1,0 +1,11 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Launch Ozone",
+			"type": "shell",
+			"command": "ozone -device STM32L4R5ZI -select USB -if SWD -project ${workspaceFolder}/Ozone_Project/STM32L4R5_Tickless.jdebug -programfile ${command:cmake.launchTargetPath}",
+			"problemMatcher": []
+		}
+	]
+}

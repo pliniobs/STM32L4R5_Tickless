@@ -6,15 +6,29 @@
 #include "math.h"
 #include "task.h"
 
+/* Flag set from the tick interrupt to allow the sleep processing to know if
+ * sleep mode was exited because of an tick interrupt or a different interrupt.
+ */
+static volatile uint8_t ucTickFlag = pdFALSE;
+
 LPTIM_HandleTypeDef hlptim1;  // LPTIM Timer Handler
 
 extern void SystemClock_Config(void);  // STM32 Cube HAL generated function to configure the system clock
 void xPortSysTickHandler(void);        // FREERTOS weak function to manage the Tick Function.
 
-/* Flag set from the tick interrupt to allow the sleep processing to know if
- * sleep mode was exited because of an tick interrupt or a different interrupt.
+/**
+ * @brief  Convert a desired time in miliseconds to timer timeout value.
+ * @param[in]  timeValue_ms -> Time in miliseconds to convert in ticks period
+ * @retval Timer timeout register value.
  */
-static volatile uint8_t ucTickFlag = pdFALSE;
+uint32_t convertTimeToTicks(uint32_t timeValue_ms);
+
+/**
+ * @brief  Convert a timeout value to miliseconds.
+ * @param[in]  timeoutValue -> Timeout register value.
+ * @retval Equivalent time value in millisseconds.
+ */
+uint32_t convertTicksToTime(uint16_t timeoutValue);
 
 /**
  * @brief  Hook function called the by the RTOS to configure the tick timer.
@@ -51,8 +65,6 @@ void vPortSetupTimerInterrupt(void) {
   }
 
   __HAL_DBGMCU_FREEZE_LPTIM1();  // Stop the LPTIM1 while debugging
-
-  prvStartTickInterruptTimer();  // Start the LPTIM1 timer to generate an interrupt every OS_TICK_TIMER_PERIOD ticks
 }
 
 /**
@@ -62,8 +74,7 @@ void LPTIM1_IRQHandler(void) {
   HAL_LPTIM_IRQHandler(&hlptim1);
 
   if (xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED) {
-    xPortSysTickHandler();         // Call the FreeRTOS tick handler to increment the tick count and perform context switching if necessary
-    prvStartTickInterruptTimer();  // Restart the LPTIM1 timer to generate an interrupt every OS_TICK_TIMER_PERIOD ticks
+    xPortSysTickHandler();  // Call the FreeRTOS tick handler to increment the tick count and perform context switching if necessary
     ucTickFlag = pdFALSE;
   }
 }
@@ -71,6 +82,7 @@ void LPTIM1_IRQHandler(void) {
 void vPortSuppressTicksAndSleep(TickType_t xExpectedIdleTime) {
   int32_t ulLowPowerTimeAfterSleep = 0;
   eSleepModeStatus eSleepStatus;
+  uint32_t timerTickValue = 0;
 
   /* Read the current time from a time source that will remain operational
      while the microcontroller is in a low power state. */
@@ -101,7 +113,13 @@ void vPortSuppressTicksAndSleep(TickType_t xExpectedIdleTime) {
          interrupt must be generated from a source that remains operational
          when the microcontroller is in a low power state. */
 
-      prvSetWakeTimeInterrupt(xExpectedIdleTime);
+      timerTickValue = convertTimeToTicks(xExpectedIdleTime);
+
+      /* Check if the calculated tick value is greater than the maximum timer timeout value. */
+      if (timerTickValue > kRTOSTickTimerMaximumPeriod)
+        timerTickValue = timerTickValue;  // If true, set the timer to the maximum period.
+
+      prvSetWakeTimeInterrupt(timerTickValue);
 
       ucTickFlag = pdFALSE;
       /* Enter the low power state. */
@@ -115,7 +133,9 @@ void vPortSuppressTicksAndSleep(TickType_t xExpectedIdleTime) {
          portSUPPRESS_TICKS_AND_SLEEP() is called, and resumed when
          portSUPPRESS_TICKS_AND_SLEEP() returns. Therefore no other tasks will
          execute until this function completes. */
-      ulLowPowerTimeAfterSleep = ulGetExternalTime();
+      timerTickValue = ulGetExternalTime();
+
+      ulLowPowerTimeAfterSleep = convertTicksToTime(timerTickValue);
 
       /* Stop the timer that is generating the tick interrupt. */
       prvStopTickInterruptTimer();
@@ -137,14 +157,11 @@ void vPortSuppressTicksAndSleep(TickType_t xExpectedIdleTime) {
         vTaskStepTick(xExpectedIdleTime);
       }
     }
-
-    /* Exit the critical section - it might be possible to do this immediately
-       after the prvSleep() calls. */
-    __enable_irq();
-
-    /* Restart the timer that is generating the tick interrupt. */
-    prvStartTickInterruptTimer();
   }
+
+  /* Exit the critical section - it might be possible to do this immediately
+     after the prvSleep() calls. */
+  __enable_irq();
 }
 
 /**
@@ -196,23 +213,34 @@ void prvStopTickInterruptTimer(void) {
 }
 
 /**
- * @brief  Start the RTOS tick interrupt timer with the default configTICK_RATE_HZ
+ * @brief  Start the RTOS tick interrupt timer with the expected idle tick time.
  * 			configured in FreeRTOSConfig.h
- * @param  none.
+ * @param[in]  xExpectedIdleTime -> Time interval to wake-up the microcontroller.
  * @retval none.
  *
  */
-void prvStartTickInterruptTimer(void) {
-  HAL_LPTIM_TimeOut_Start_IT(&hlptim1, OS_TICK_TIMER_PERIOD, OS_TICK_TIMER_PERIOD);
+void prvSetWakeTimeInterrupt(uint16_t timeoutValue) {
+  HAL_LPTIM_TimeOut_Start_IT(&hlptim1, kRTOSTickTimerMaximumPeriod, timeoutValue);  // Start the LPTIM1 timer to generate an interrupt after sleepInterval value
 }
 
 /**
- * @brief  Start the RTOS tick interrupt timer with the expected idle tick time.
- * 			configured in FreeRTOSConfig.h
- * @param  xExpectedIdleTime -> Time interval to wake-up the microcontroller.
- * @retval none.
- *
+ * @brief  Convert a desired time in miliseconds to timer timeout value.
+ * @param[in]  timeValue_ms -> Time in miliseconds to convert in ticks period
+ * @retval Timer timeout register value.
  */
-void prvSetWakeTimeInterrupt(TickType_t xExpectedIdleTime) {
-  HAL_LPTIM_TimeOut_Start_IT(&hlptim1, OS_TICK_TIMER_PERIOD, OS_TICK_TIMER_PERIOD * xExpectedIdleTime);  // Start the LPTIM1 timer to generate an interrupt after xExpectedIdleTime ticks
+uint32_t convertTimeToTicks(uint32_t timeValue_ms) {
+  float timerCompareValue = timeValue_ms / kRTOSTickTimerValueMilliseconds;  // Determine how many ticks to reach the sleepInterval
+  uint16_t timerCompareValueInt = roundf(timerCompareValue);                 // Calculate the integar part of the timer register
+  return timerCompareValueInt;
+}
+
+/**
+ * @brief  Convert a timeout value to miliseconds.
+ * @param[in]  timeoutValue -> Timeout register value.
+ * @retval Equivalent time value in millisseconds.
+ */
+uint32_t convertTicksToTime(uint16_t timeoutValue) {
+  float timeValueMilliseconds = (float)(timeoutValue * kRTOSTickTimerValueMilliseconds);
+  uint32_t timeValueIntegerMilliseconds = roundf(timeValueMilliseconds);
+  return timeValueIntegerMilliseconds;
 }

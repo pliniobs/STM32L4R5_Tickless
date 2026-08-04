@@ -11,7 +11,7 @@
 #include "timers.h"
 
 /* STM32 Specific Includes */
-#include "gpio.h"
+#include "driver_gpio.h"
 #include "main.h"
 #include "stm32l4xx_hal.h"
 
@@ -69,6 +69,29 @@ void App_Init(void) {
   //    while (1);
   //  }
 
+  GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+  /* GPIO Ports Clock Enable */
+  __HAL_RCC_GPIOC_CLK_ENABLE();
+  __HAL_RCC_GPIOB_CLK_ENABLE();
+  __HAL_RCC_GPIOG_CLK_ENABLE();
+  HAL_PWREx_EnableVddIO2();
+  __HAL_RCC_GPIOA_CLK_ENABLE();
+
+  gpioSetPinModeOutput(BSP_LED_Red_GPIO_Port, BSP_LED_Red_Pin);
+  gpioSetPinModeOutput(BSP_LED_Green_GPIO_Port, BSP_LED_Green_Pin);
+  gpioSetPinModeOutput(BSP_LED_Blue_GPIO_Port, BSP_LED_Blue_Pin);
+
+  /*Configure GPIO pin : PC13 */
+  GPIO_InitStruct.Pin = GPIO_PIN_13;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 5, 0);
+  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
+
   if (xTaskCreate(/* The function that implements the task. */
                   prvLOADTask,
                   /* Text name for the task, just to help debugging. */
@@ -97,9 +120,9 @@ static void prvLEDBlueTask(void *pvParameters) {
     vTaskDelay(pdMS_TO_TICKS(5000));
 
     /* Toggle LED */
-    HAL_GPIO_WritePin(BSP_LED_Blue_GPIO_Port, BSP_LED_Blue_Pin, GPIO_PIN_SET);
+    gpioWritePin(BSP_LED_Blue_GPIO_Port, BSP_LED_Blue_Pin, 1);
     HAL_Delay(1000);
-    HAL_GPIO_WritePin(BSP_LED_Blue_GPIO_Port, BSP_LED_Blue_Pin, GPIO_PIN_RESET);
+    gpioWritePin(BSP_LED_Blue_GPIO_Port, BSP_LED_Blue_Pin, 0);
   }
 }
 
@@ -108,20 +131,20 @@ static void prvLEDGreenTask(void *pvParameters) {
     vTaskDelay(pdMS_TO_TICKS(3000));
 
     /* Toggle LED */
-    HAL_GPIO_WritePin(BSP_LED_Green_GPIO_Port, BSP_LED_Green_Pin, GPIO_PIN_SET);
+    gpioWritePin(BSP_LED_Green_GPIO_Port, BSP_LED_Green_Pin, 1);
     HAL_Delay(1000);
-    HAL_GPIO_WritePin(BSP_LED_Green_GPIO_Port, BSP_LED_Green_Pin, GPIO_PIN_RESET);
+    gpioWritePin(BSP_LED_Green_GPIO_Port, BSP_LED_Green_Pin, 0);
   }
 }
 
 static void prvLOADTask(void *pvParameters) {
   for (;;) {
     /* Simulate load */
-    HAL_GPIO_WritePin(BSP_LED_Red_GPIO_Port, BSP_LED_Red_Pin, GPIO_PIN_SET);
-    HAL_Delay(2000);
-    HAL_GPIO_WritePin(BSP_LED_Red_GPIO_Port, BSP_LED_Red_Pin, GPIO_PIN_RESET);
+    gpioWritePin(BSP_LED_Red_GPIO_Port, BSP_LED_Red_Pin, 1);
+    HAL_Delay(250);
+    gpioWritePin(BSP_LED_Red_GPIO_Port, BSP_LED_Red_Pin, 0);
 
-    vTaskDelay(pdMS_TO_TICKS(5000));
+    vTaskDelay(pdMS_TO_TICKS(250));
   }
 }
 

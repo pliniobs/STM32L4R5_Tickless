@@ -13,10 +13,11 @@
 #include "main.h"
 #include "task.h"
 
-const uint32_t kRTOSTickTimerFrequency_HZ = 32768U;                                                                              // LPTIM timer clock frequency [in Hz]
-const uint16_t kRTOSTickTimerPrescaller = 32U;                                                                                   // LPTIM timer clock prescaler
-const uint16_t kRTOSTickTimerPeriod = 0xFFFF;                                                                                    // LPTIM Timer maximum timeout period
-const float kRTOSTickTimerTickValue_ms = (float)1.0 / (float)(kRTOSTickTimerFrequency_HZ / kRTOSTickTimerPrescaller) * 1000.0f;  // LPTIM timer maximum timeout period [in ms]
+const uint32_t kRTOSTickTimerFrequency_HZ = 32768U;                                                                               // LPTIM timer clock frequency [in Hz]
+const uint16_t kRTOSTickTimerPrescaller = 32U;                                                                                    // LPTIM timer clock prescaler
+const uint16_t kRTOSTickTimerMaximumPeriod = 0xFFFF;                                                                              // LPTIM Timer maximum timeout period
+const float kRTOSTickTimerValueMilliseconds = (1.0f / (float)(kRTOSTickTimerFrequency_HZ / kRTOSTickTimerPrescaller)) * 1000.0f;  // LPTIM timer maximum timeout period [in ms]
+const uint32_t kRTOSTickTickPeriod = (uint32_t)(1000 / configTICK_RATE_HZ);                                                       // Freertos tick period value
 
 #define OS_TICK_TIMER_FREQUENCY_HZ 32768U                                                                           // The frequency of the timer used for the OS tick interrupt (HSE = 32768 kHz)
 #define OS_TICK_TIMER_PRESCALER 32U                                                                                 // The prescaler value for the timer used for the OS tick interrupt
@@ -26,7 +27,7 @@ const float kRTOSTickTimerTickValue_ms = (float)1.0 / (float)(kRTOSTickTimerFreq
 /**
  * @brief Calculate the LPTIM timeout value to reach the expected idle time.
  *
- * @param xExpectedIdleTime Time in miliseconds used to calculate the timeout value.
+ * @param[in] xExpectedIdleTime Time in miliseconds used to calculate the timeout value.
  * @retval Value of LPTIM timeout register.
  */
 uint32_t prvTickTimerCalculatePeriod(TickType_t xExpectedIdleTime);
@@ -40,22 +41,13 @@ uint32_t prvTickTimerCalculatePeriod(TickType_t xExpectedIdleTime);
 void prvStopTickInterruptTimer(void);
 
 /**
- * @brief  Start the RTOS tick interrupt timer with the default configTICK_RATE_HZ
- * 			configured in FreeRTOSConfig.h
- * @param  none.
- * @retval none.
- *
- */
-void prvStartTickInterruptTimer(void);
-
-/**
  * @brief  Start the RTOS tick interrupt timer with the expected idle tick time.
  * 			configured in FreeRTOSConfig.h
- * @param  xExpectedIdleTime -> Time interval to wake-up the microcontroller.
+ * @param[in]  xExpectedIdleTime -> Time interval to wake-up the microcontroller.
  * @retval none.
  *
  */
-void prvSetWakeTimeInterrupt(TickType_t xExpectedIdleTime);
+void prvSetWakeTimeInterrupt(uint16_t sleepInterval);
 
 /**
  * @brief  Return the remaining time before the wake-up time reach the timeout value.

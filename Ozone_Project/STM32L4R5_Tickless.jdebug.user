@@ -1,0 +1,22 @@
+
+
+
+Breakpoint=/media/pliniobs/WORKSPACE/STM32_Projects/STM32L4R5_Tickless/Application/Tickless_CTRL/Src/freertos_tickless_ctrl.c:116, State=BP_STATE_ON
+Breakpoint=/media/pliniobs/WORKSPACE/STM32_Projects/STM32L4R5_Tickless/Application/Tickless_CTRL/Src/freertos_tickless_ctrl.c:136, State=BP_STATE_ON
+OpenDocument="freertos_tickless_ctrl.c", FilePath="/media/pliniobs/WORKSPACE/STM32_Projects/STM32L4R5_Tickless/Application/Tickless_CTRL/Src/freertos_tickless_ctrl.c", Line=167
+OpenDocument="tasks.c", FilePath="/media/pliniobs/WORKSPACE/STM32_Projects/STM32L4R5_Tickless/Middlewares/Third_Party/FreeRTOS/Source/tasks.c", Line=3455
+OpenDocument="App.c", FilePath="/media/pliniobs/WORKSPACE/STM32_Projects/STM32L4R5_Tickless/Application/App/Src/App.c", Line=121
+OpenDocument="main.c", FilePath="/media/pliniobs/WORKSPACE/STM32_Projects/STM32L4R5_Tickless/Core/Src/main.c", Line=11
+OpenToolbar="Debug", Floating=0, x=0, y=0
+OpenWindow="Registers 1", DockArea=RIGHT, x=0, y=1, w=353, h=266, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0, FilteredItems=[], RefreshRate=1
+OpenWindow="Source Files", DockArea=LEFT, x=0, y=0, w=117, h=698, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Memory 1", DockArea=BOTTOM, x=1, y=0, w=593, h=186, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0, EditorAddress=0x0
+OpenWindow="Local Data", DockArea=RIGHT, x=0, y=0, w=353, h=426, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+OpenWindow="Console", DockArea=BOTTOM, x=0, y=0, w=594, h=186, FilterBarShown=0, TotalValueBarShown=0, ToolBarShown=0
+SmartViewPlugin="", Page="", Toolbar="Hidden", Window="SmartView 1"
+TableHeader="Local Data", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Value";"Location";"Size";"Type";"Scope"], ColWidths=[182;100;100;100;161;100]
+TableHeader="Source Files", SortCol="File", SortOrder="ASCENDING", VisibleCols=["File";"Status";"Size";"#Insts";"Path"], ColWidths=[239;100;100;100;1309]
+TableHeader="Power Sampling", SortCol="None", SortOrder="ASCENDING", VisibleCols=["Index";"Time";"Ch 0"], ColWidths=[100;100;100]
+TableHeader="Task List", SortCol="None", SortOrder="ASCENDING", VisibleCols=["Name";"Run Count";"Priority";"Status";"Timeout";"Stack Info";"ID";"Mutex Count";"Notified Value";"Notify State"], ColWidths=[110;110;110;110;110;110;110;110;110;110]
+TableHeader="Registers 1", SortCol="Name", SortOrder="ASCENDING", VisibleCols=["Name";"Value";"Description"], ColWidths=[100;105;133]
+TableHeader="RegisterSelectionDialog", SortCol="None", SortOrder="ASCENDING", VisibleCols=[], ColWidths=[]
