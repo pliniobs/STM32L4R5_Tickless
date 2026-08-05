@@ -29,45 +29,45 @@ void Configure_UART(void);
 void App_Init(void) {
   /* Create the queue receive task as described in the comments at the top
   of this    file. */
-  //  if (xTaskCreate(/* The function that implements the task. */
-  //                  prvLEDBlueTask,
-  //                  /* Text name for the task, just to help debugging. */
-  //                  "LED BLUE",
-  //                  /* The size (in words) of the stack that should be created
-  //                  for the task. */
-  //                  configMINIMAL_STACK_SIZE + 256,
-  //                  /* A parameter that can be passed into the task.  Not used
-  //                  in this simple demo. */
-  //                  NULL,
-  //                  /* The priority to assign to the task.  tskIDLE_PRIORITY
-  //                  (which is 0) is the lowest priority.  configMAX_PRIORITIES - 1
-  //                  is the highest priority. */
-  //                  tskIDLE_PRIORITY + 2,
-  //                  /* Used to obtain a handle to the created task.  Not used in
-  //                  this simple demo, so set to NULL. */
-  //                  NULL) != pdPASS) {
-  //    while (1);
-  //  }
-  //
-  //  if (xTaskCreate(/* The function that implements the task. */
-  //                  prvLEDGreenTask,
-  //                  /* Text name for the task, just to help debugging. */
-  //                  "LED GREEN",
-  //                  /* The size (in words) of the stack that should be created
-  //                  for the task. */
-  //                  configMINIMAL_STACK_SIZE + 256,
-  //                  /* A parameter that can be passed into the task.  Not used
-  //                  in this simple demo. */
-  //                  NULL,
-  //                  /* The priority to assign to the task.  tskIDLE_PRIORITY
-  //                  (which is 0) is the lowest priority.  configMAX_PRIORITIES - 1
-  //                  is the highest priority. */
-  //                  tskIDLE_PRIORITY + 2,
-  //                  /* Used to obtain a handle to the created task.  Not used in
-  //                  this simple demo, so set to NULL. */
-  //                  NULL) != pdPASS) {
-  //    while (1);
-  //  }
+  if (xTaskCreate(/* The function that implements the task. */
+                  prvLEDBlueTask,
+                  /* Text name for the task, just to help debugging. */
+                  "LED BLUE",
+                  /* The size (in words) of the stack that should be created
+                  for the task. */
+                  configMINIMAL_STACK_SIZE + 256,
+                  /* A parameter that can be passed into the task.  Not used
+                  in this simple demo. */
+                  NULL,
+                  /* The priority to assign to the task.  tskIDLE_PRIORITY
+                  (which is 0) is the lowest priority.  configMAX_PRIORITIES - 1
+                  is the highest priority. */
+                  tskIDLE_PRIORITY + 2,
+                  /* Used to obtain a handle to the created task.  Not used in
+                  this simple demo, so set to NULL. */
+                  NULL) != pdPASS) {
+    while (1);
+  }
+
+  if (xTaskCreate(/* The function that implements the task. */
+                  prvLEDGreenTask,
+                  /* Text name for the task, just to help debugging. */
+                  "LED GREEN",
+                  /* The size (in words) of the stack that should be created
+                  for the task. */
+                  configMINIMAL_STACK_SIZE + 256,
+                  /* A parameter that can be passed into the task.  Not used
+                  in this simple demo. */
+                  NULL,
+                  /* The priority to assign to the task.  tskIDLE_PRIORITY
+                  (which is 0) is the lowest priority.  configMAX_PRIORITIES - 1
+                  is the highest priority. */
+                  tskIDLE_PRIORITY + 2,
+                  /* Used to obtain a handle to the created task.  Not used in
+                  this simple demo, so set to NULL. */
+                  NULL) != pdPASS) {
+    while (1);
+  }
 
   GPIO_InitTypeDef GPIO_InitStruct = {0};
 
@@ -117,22 +117,22 @@ void App_Init(void) {
 
 static void prvLEDBlueTask(void *pvParameters) {
   for (;;) {
-    vTaskDelay(pdMS_TO_TICKS(5000));
+    vTaskDelay(pdMS_TO_TICKS(1000));
 
     /* Toggle LED */
     gpioWritePin(BSP_LED_Blue_GPIO_Port, BSP_LED_Blue_Pin, 1);
-    HAL_Delay(1000);
+    vTaskDelay(pdMS_TO_TICKS(1000));
     gpioWritePin(BSP_LED_Blue_GPIO_Port, BSP_LED_Blue_Pin, 0);
   }
 }
 
 static void prvLEDGreenTask(void *pvParameters) {
   for (;;) {
-    vTaskDelay(pdMS_TO_TICKS(3000));
+    vTaskDelay(pdMS_TO_TICKS(500));
 
     /* Toggle LED */
     gpioWritePin(BSP_LED_Green_GPIO_Port, BSP_LED_Green_Pin, 1);
-    HAL_Delay(1000);
+    vTaskDelay(pdMS_TO_TICKS(500));
     gpioWritePin(BSP_LED_Green_GPIO_Port, BSP_LED_Green_Pin, 0);
   }
 }
@@ -141,9 +141,8 @@ static void prvLOADTask(void *pvParameters) {
   for (;;) {
     /* Simulate load */
     gpioWritePin(BSP_LED_Red_GPIO_Port, BSP_LED_Red_Pin, 1);
-    HAL_Delay(250);
+    vTaskDelay(pdMS_TO_TICKS(250));
     gpioWritePin(BSP_LED_Red_GPIO_Port, BSP_LED_Red_Pin, 0);
-
     vTaskDelay(pdMS_TO_TICKS(250));
   }
 }

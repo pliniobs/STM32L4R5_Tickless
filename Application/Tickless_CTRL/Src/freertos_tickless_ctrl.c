@@ -13,6 +13,9 @@ static volatile uint8_t ucTickFlag = pdFALSE;
 
 LPTIM_HandleTypeDef hlptim1;  // LPTIM Timer Handler
 
+// Calculate the LPTIM counter tick value
+const float timerTickPeriod_ms = ((float)configTIMER_PRESCALLER / (float)configTIMER_INPUT_FREQUENCY) * 1000.0f;
+
 extern void SystemClock_Config(void);  // STM32 Cube HAL generated function to configure the system clock
 void xPortSysTickHandler(void);        // FREERTOS weak function to manage the Tick Function.
 
@@ -64,6 +67,9 @@ void vPortSetupTimerInterrupt(void) {
     Error_Handler();
   }
 
+  // Start the LPTIM with the default tick rate set on configTICK_RATE_HZ
+  prvSetWakeTimeInterrupt(configDEFAULT_TICK_RATE_LPTIM_RELOAD_VALUE);
+
   __HAL_DBGMCU_FREEZE_LPTIM1();  // Stop the LPTIM1 while debugging
 }
 
@@ -77,12 +83,16 @@ void LPTIM1_IRQHandler(void) {
     xPortSysTickHandler();  // Call the FreeRTOS tick handler to increment the tick count and perform context switching if necessary
     ucTickFlag = pdFALSE;
   }
+
+  // Restart the LPTIM with the default tick rate set on configTICK_RATE_HZ
+  prvSetWakeTimeInterrupt(configDEFAULT_TICK_RATE_LPTIM_RELOAD_VALUE);
 }
 
 void vPortSuppressTicksAndSleep(TickType_t xExpectedIdleTime) {
-  int32_t ulLowPowerTimeAfterSleep = 0;
+  uint32_t ulLowPowerTimeAfterSleep = 0;
   eSleepModeStatus eSleepStatus;
-  uint32_t timerTickValue = 0;
+  uint32_t timerCounterValue = 0;
+  uint32_t timerRemainingCounterValue = 0;
 
   /* Read the current time from a time source that will remain operational
      while the microcontroller is in a low power state. */
@@ -113,13 +123,13 @@ void vPortSuppressTicksAndSleep(TickType_t xExpectedIdleTime) {
          interrupt must be generated from a source that remains operational
          when the microcontroller is in a low power state. */
 
-      timerTickValue = convertTimeToTicks(xExpectedIdleTime);
+      timerCounterValue = convertTimeToTicks(xExpectedIdleTime);
 
       /* Check if the calculated tick value is greater than the maximum timer timeout value. */
-      if (timerTickValue > kRTOSTickTimerMaximumPeriod)
-        timerTickValue = timerTickValue;  // If true, set the timer to the maximum period.
+      if (timerCounterValue > configTIMER_MAX_PERIOD)
+        timerCounterValue = configTIMER_MAX_PERIOD;  // If true, set the timer to the maximum period.
 
-      prvSetWakeTimeInterrupt(timerTickValue);
+      prvSetWakeTimeInterrupt(timerCounterValue);
 
       ucTickFlag = pdFALSE;
       /* Enter the low power state. */
@@ -133,9 +143,9 @@ void vPortSuppressTicksAndSleep(TickType_t xExpectedIdleTime) {
          portSUPPRESS_TICKS_AND_SLEEP() is called, and resumed when
          portSUPPRESS_TICKS_AND_SLEEP() returns. Therefore no other tasks will
          execute until this function completes. */
-      timerTickValue = ulGetExternalTime();
+      timerRemainingCounterValue = ulGetExternalTime();
 
-      ulLowPowerTimeAfterSleep = convertTicksToTime(timerTickValue);
+      ulLowPowerTimeAfterSleep = convertTicksToTime(timerRemainingCounterValue);
 
       /* Stop the timer that is generating the tick interrupt. */
       prvStopTickInterruptTimer();
@@ -220,7 +230,7 @@ void prvStopTickInterruptTimer(void) {
  *
  */
 void prvSetWakeTimeInterrupt(uint16_t timeoutValue) {
-  HAL_LPTIM_TimeOut_Start_IT(&hlptim1, kRTOSTickTimerMaximumPeriod, timeoutValue);  // Start the LPTIM1 timer to generate an interrupt after sleepInterval value
+  HAL_LPTIM_TimeOut_Start_IT(&hlptim1, configTIMER_MAX_PERIOD, timeoutValue);  // Start the LPTIM1 timer to generate an interrupt after sleepInterval value
 }
 
 /**
@@ -229,8 +239,8 @@ void prvSetWakeTimeInterrupt(uint16_t timeoutValue) {
  * @retval Timer timeout register value.
  */
 uint32_t convertTimeToTicks(uint32_t timeValue_ms) {
-  float timerCompareValue = timeValue_ms / kRTOSTickTimerValueMilliseconds;  // Determine how many ticks to reach the sleepInterval
-  uint16_t timerCompareValueInt = roundf(timerCompareValue);                 // Calculate the integar part of the timer register
+  float timerCompareValue = timeValue_ms / timerTickPeriod_ms;  // Determine how many ticks to reach the sleepInterval
+  uint16_t timerCompareValueInt = roundf(timerCompareValue);    // Calculate the integar part of the timer register
   return timerCompareValueInt;
 }
 
@@ -240,7 +250,7 @@ uint32_t convertTimeToTicks(uint32_t timeValue_ms) {
  * @retval Equivalent time value in millisseconds.
  */
 uint32_t convertTicksToTime(uint16_t timeoutValue) {
-  float timeValueMilliseconds = (float)(timeoutValue * kRTOSTickTimerValueMilliseconds);
+  float timeValueMilliseconds = (float)(timeoutValue * timerTickPeriod_ms);
   uint32_t timeValueIntegerMilliseconds = roundf(timeValueMilliseconds);
   return timeValueIntegerMilliseconds;
 }

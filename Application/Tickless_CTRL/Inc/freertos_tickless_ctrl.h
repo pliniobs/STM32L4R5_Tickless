@@ -13,16 +13,16 @@
 #include "main.h"
 #include "task.h"
 
-const uint32_t kRTOSTickTimerFrequency_HZ = 32768U;                                                                               // LPTIM timer clock frequency [in Hz]
-const uint16_t kRTOSTickTimerPrescaller = 32U;                                                                                    // LPTIM timer clock prescaler
-const uint16_t kRTOSTickTimerMaximumPeriod = 0xFFFF;                                                                              // LPTIM Timer maximum timeout period
-const float kRTOSTickTimerValueMilliseconds = (1.0f / (float)(kRTOSTickTimerFrequency_HZ / kRTOSTickTimerPrescaller)) * 1000.0f;  // LPTIM timer maximum timeout period [in ms]
-const uint32_t kRTOSTickTickPeriod = (uint32_t)(1000 / configTICK_RATE_HZ);                                                       // Freertos tick period value
-
-#define OS_TICK_TIMER_FREQUENCY_HZ 32768U                                                                           // The frequency of the timer used for the OS tick interrupt (HSE = 32768 kHz)
-#define OS_TICK_TIMER_PRESCALER 32U                                                                                 // The prescaler value for the timer used for the OS tick interrupt
-#define OS_TICK_TIMER_PERIOD (uint32_t)(OS_TICK_TIMER_FREQUENCY_HZ / OS_TICK_TIMER_PRESCALER / configTICK_RATE_HZ)  // The period value for the timer used for the OS tick interrupt
-#define OS_TICK_MAX_PERIOD 0xFFFF                                                                                   // The maximum period value for the timer used for the OS tick interrupt
+// LPTIM timer clock frequency [in Hz]
+#define configTIMER_INPUT_FREQUENCY 32768U
+// LPTIM timer clock prescaler
+#define configTIMER_PRESCALLER 32U
+// LPTIM Timer maximum timeout period
+#define configTIMER_MAX_PERIOD 0xFFFF
+// LPTIM time tick value [in ms]
+#define configTIMER_TICK_PERIOD_VALUE (uint32_t)(configTIMER_PRESCALLER / configTIMER_INPUT_FREQUENCY) * 1000.0f
+// Determine LPTIM reload value for the FreeRTOS default tick period value
+#define configDEFAULT_TICK_RATE_LPTIM_RELOAD_VALUE (uint32_t)(((1000.f * configTIMER_TICK_PERIOD_VALUE) / configTICK_RATE_HZ) + 0.5f)
 
 /**
  * @brief Calculate the LPTIM timeout value to reach the expected idle time.
