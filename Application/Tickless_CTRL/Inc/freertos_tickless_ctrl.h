@@ -16,13 +16,9 @@
 // LPTIM timer clock frequency [in Hz]
 #define configTIMER_INPUT_FREQUENCY 32768U
 // LPTIM timer clock prescaler
-#define configTIMER_PRESCALLER 32U
+#define configTIMER_PRESCALLER 1U
 // LPTIM Timer maximum timeout period
 #define configTIMER_MAX_PERIOD 0xFFFF
-// LPTIM time tick value [in ms]
-#define configTIMER_TICK_PERIOD_VALUE (uint32_t)(configTIMER_PRESCALLER / configTIMER_INPUT_FREQUENCY) * 1000.0f
-// Determine LPTIM reload value for the FreeRTOS default tick period value
-#define configDEFAULT_TICK_RATE_LPTIM_RELOAD_VALUE (uint32_t)(((1000.f * configTIMER_TICK_PERIOD_VALUE) / configTICK_RATE_HZ) + 0.5f)
 
 /**
  * @brief Calculate the LPTIM timeout value to reach the expected idle time.
@@ -47,7 +43,7 @@ void prvStopTickInterruptTimer(void);
  * @retval none.
  *
  */
-void prvSetWakeTimeInterrupt(uint16_t sleepInterval);
+void prvSetWakeTimeInterrupt(uint32_t sleepInterval);
 
 /**
  * @brief  Return the remaining time before the wake-up time reach the timeout value.
