@@ -117,23 +117,23 @@ void App_Init(void) {
 
 static void prvLEDBlueTask(void *pvParameters) {
   for (;;) {
-    vTaskDelay(pdMS_TO_TICKS(1000));
-
     /* Toggle LED */
     gpioWritePin(BSP_LED_Blue_GPIO_Port, BSP_LED_Blue_Pin, 1);
-    vTaskDelay(pdMS_TO_TICKS(1000));
+    vTaskDelay(pdMS_TO_TICKS(100));
     gpioWritePin(BSP_LED_Blue_GPIO_Port, BSP_LED_Blue_Pin, 0);
+
+    vTaskDelay(pdMS_TO_TICKS(5000));
   }
 }
 
 static void prvLEDGreenTask(void *pvParameters) {
   for (;;) {
-    vTaskDelay(pdMS_TO_TICKS(500));
-
     /* Toggle LED */
     gpioWritePin(BSP_LED_Green_GPIO_Port, BSP_LED_Green_Pin, 1);
-    vTaskDelay(pdMS_TO_TICKS(500));
+    vTaskDelay(pdMS_TO_TICKS(200));
     gpioWritePin(BSP_LED_Green_GPIO_Port, BSP_LED_Green_Pin, 0);
+
+    vTaskDelay(pdMS_TO_TICKS(4000));
   }
 }
 
@@ -141,9 +141,10 @@ static void prvLOADTask(void *pvParameters) {
   for (;;) {
     /* Simulate load */
     gpioWritePin(BSP_LED_Red_GPIO_Port, BSP_LED_Red_Pin, 1);
-    vTaskDelay(pdMS_TO_TICKS(250));
+    vTaskDelay(pdMS_TO_TICKS(300));
     gpioWritePin(BSP_LED_Red_GPIO_Port, BSP_LED_Red_Pin, 0);
-    vTaskDelay(pdMS_TO_TICKS(250));
+
+    vTaskDelay(pdMS_TO_TICKS(3000));
   }
 }
 
