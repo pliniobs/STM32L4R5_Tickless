@@ -12,7 +12,24 @@
  */
 static volatile uint8_t ucTickFlag = pdFALSE;
 
-LPTIM_HandleTypeDef hlptim1;  // LPTIM Timer Handler
+/* LPTIM clock configuration */
+RCC_PeriphCLKInitTypeDef PeriphClkInit = {
+    .PeriphClockSelection = RCC_PERIPHCLK_LPTIM1,
+    .Lptim1ClockSelection = RCC_LPTIM1CLKSOURCE_LSE,
+};
+
+/* LPTIM timer configuration */
+LPTIM_HandleTypeDef hlptim1 = {
+    .Instance = LPTIM1,
+    .Init.Clock.Source = LPTIM_CLOCKSOURCE_APBCLOCK_LPOSC,
+    .Init.Clock.Prescaler = LPTIM_PRESCALER_DIV1,
+    .Init.Trigger.Source = LPTIM_TRIGSOURCE_SOFTWARE,
+    .Init.OutputPolarity = LPTIM_OUTPUTPOLARITY_HIGH,
+    .Init.UpdateMode = LPTIM_UPDATE_IMMEDIATE,
+    .Init.CounterSource = LPTIM_COUNTERSOURCE_INTERNAL,
+    .Init.Input1Source = LPTIM_INPUT1SOURCE_GPIO,
+    .Init.Input2Source = LPTIM_INPUT2SOURCE_GPIO,
+};
 
 /*
  * lptimTickPeriodValue determine lptim LPTIM counter tick value used to calculate the reload value based on the expected idle time provided by the RTOS.
@@ -24,6 +41,9 @@ const float lptimTickPeriodValue = ((float)configTIMER_PRESCALLER / (float)confi
  *  This value is based on the macro configTICK_RATE_HZ present in FreeRTOSConfig.h
  */
 const uint32_t lptimDefaultReloadValue = (uint32_t)(((1000.0f / (float)configTICK_RATE_HZ) / lptimTickPeriodValue) + 0.5f);
+
+/* Determine LPTIM maximum timeout register value to prevent timer overflow */
+const uint32_t lptimMaxReloadValue = configTIMER_MAX_PERIOD - 10;
 
 extern void SystemClock_Config(void);  // STM32 Cube HAL generated function to configure the system clock
 
@@ -53,10 +73,6 @@ uint32_t convertTicksToTime(uint32_t timeoutValue);
  * @retval none.
  */
 void vPortSetupTimerInterrupt(void) {
-  RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
-
-  PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_LPTIM1;
-  PeriphClkInit.Lptim1ClockSelection = RCC_LPTIM1CLKSOURCE_LSE;
   if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK) {
     Error_Handler();
   }
@@ -68,15 +84,6 @@ void vPortSetupTimerInterrupt(void) {
   HAL_NVIC_SetPriority(LPTIM1_IRQn, 5, 0);
   HAL_NVIC_EnableIRQ(LPTIM1_IRQn);
 
-  hlptim1.Instance = LPTIM1;
-  hlptim1.Init.Clock.Source = LPTIM_CLOCKSOURCE_APBCLOCK_LPOSC;
-  hlptim1.Init.Clock.Prescaler = LPTIM_PRESCALER_DIV1;
-  hlptim1.Init.Trigger.Source = LPTIM_TRIGSOURCE_SOFTWARE;
-  hlptim1.Init.OutputPolarity = LPTIM_OUTPUTPOLARITY_HIGH;
-  hlptim1.Init.UpdateMode = LPTIM_UPDATE_IMMEDIATE;
-  hlptim1.Init.CounterSource = LPTIM_COUNTERSOURCE_INTERNAL;
-  hlptim1.Init.Input1Source = LPTIM_INPUT1SOURCE_GPIO;
-  hlptim1.Init.Input2Source = LPTIM_INPUT2SOURCE_GPIO;
   if (HAL_LPTIM_Init(&hlptim1) != HAL_OK) {
     Error_Handler();
   }
@@ -141,7 +148,7 @@ void vPortSuppressTicksAndSleep(TickType_t xExpectedIdleTime) {
 
       /* Check if the calculated tick value is greater than the maximum timer timeout value. */
       if (timerCounterValue > configTIMER_MAX_PERIOD)
-        timerCounterValue = configTIMER_MAX_PERIOD;  // If true, set the timer to the maximum period.
+        timerCounterValue = lptimMaxReloadValue;  // If true, set the timer to the maximum period.
 
       prvSetWakeTimeInterrupt(timerCounterValue);
 
