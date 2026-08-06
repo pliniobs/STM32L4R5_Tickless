@@ -4,6 +4,7 @@
 #include "FreeRTOSConfig.h"
 #include "main.h"
 #include "math.h"
+#include "stm32l4xx_hal_lptim.h"
 #include "task.h"
 
 /* Flag set from the tick interrupt to allow the sleep processing to know if
@@ -13,11 +14,24 @@ static volatile uint8_t ucTickFlag = pdFALSE;
 
 LPTIM_HandleTypeDef hlptim1;  // LPTIM Timer Handler
 
-// Calculate the LPTIM counter tick value
-const float timerTickPeriod_ms = ((float)configTIMER_PRESCALLER / (float)configTIMER_INPUT_FREQUENCY) * 1000.0f;
+/*
+ * lptimTickPeriodValue determine lptim LPTIM counter tick value used to calculate the reload value based on the expected idle time provided by the RTOS.
+ */
+const float lptimTickPeriodValue = ((float)configTIMER_PRESCALLER / (float)configTIMER_INPUT_FREQUENCY) * 1000.0f;
+
+/*
+ * lptimDefaultReloadValue determine LPTIM reload value for the FreeRTOS default tick period value
+ *  This value is based on the macro configTICK_RATE_HZ present in FreeRTOSConfig.h
+ */
+const uint32_t lptimDefaultReloadValue = (uint32_t)(((1000.0f / (float)configTICK_RATE_HZ) / lptimTickPeriodValue) + 0.5f);
 
 extern void SystemClock_Config(void);  // STM32 Cube HAL generated function to configure the system clock
-void xPortSysTickHandler(void);        // FREERTOS weak function to manage the Tick Function.
+
+/**
+ * @brief FREERTOS weak function to manage the Tick Function.
+ *
+ */
+void xPortSysTickHandler(void);
 
 /**
  * @brief  Convert a desired time in miliseconds to timer timeout value.
@@ -31,7 +45,7 @@ uint32_t convertTimeToTicks(uint32_t timeValue_ms);
  * @param[in]  timeoutValue -> Timeout register value.
  * @retval Equivalent time value in millisseconds.
  */
-uint32_t convertTicksToTime(uint16_t timeoutValue);
+uint32_t convertTicksToTime(uint32_t timeoutValue);
 
 /**
  * @brief  Hook function called the by the RTOS to configure the tick timer.
@@ -56,7 +70,7 @@ void vPortSetupTimerInterrupt(void) {
 
   hlptim1.Instance = LPTIM1;
   hlptim1.Init.Clock.Source = LPTIM_CLOCKSOURCE_APBCLOCK_LPOSC;
-  hlptim1.Init.Clock.Prescaler = LPTIM_PRESCALER_DIV32;
+  hlptim1.Init.Clock.Prescaler = LPTIM_PRESCALER_DIV1;
   hlptim1.Init.Trigger.Source = LPTIM_TRIGSOURCE_SOFTWARE;
   hlptim1.Init.OutputPolarity = LPTIM_OUTPUTPOLARITY_HIGH;
   hlptim1.Init.UpdateMode = LPTIM_UPDATE_IMMEDIATE;
@@ -68,7 +82,7 @@ void vPortSetupTimerInterrupt(void) {
   }
 
   // Start the LPTIM with the default tick rate set on configTICK_RATE_HZ
-  prvSetWakeTimeInterrupt(configDEFAULT_TICK_RATE_LPTIM_RELOAD_VALUE);
+  prvSetWakeTimeInterrupt(lptimDefaultReloadValue);
 
   __HAL_DBGMCU_FREEZE_LPTIM1();  // Stop the LPTIM1 while debugging
 }
@@ -85,7 +99,7 @@ void LPTIM1_IRQHandler(void) {
   }
 
   // Restart the LPTIM with the default tick rate set on configTICK_RATE_HZ
-  prvSetWakeTimeInterrupt(configDEFAULT_TICK_RATE_LPTIM_RELOAD_VALUE);
+  prvSetWakeTimeInterrupt(lptimDefaultReloadValue);
 }
 
 void vPortSuppressTicksAndSleep(TickType_t xExpectedIdleTime) {
@@ -229,7 +243,7 @@ void prvStopTickInterruptTimer(void) {
  * @retval none.
  *
  */
-void prvSetWakeTimeInterrupt(uint16_t timeoutValue) {
+void prvSetWakeTimeInterrupt(uint32_t timeoutValue) {
   HAL_LPTIM_TimeOut_Start_IT(&hlptim1, configTIMER_MAX_PERIOD, timeoutValue);  // Start the LPTIM1 timer to generate an interrupt after sleepInterval value
 }
 
@@ -239,8 +253,8 @@ void prvSetWakeTimeInterrupt(uint16_t timeoutValue) {
  * @retval Timer timeout register value.
  */
 uint32_t convertTimeToTicks(uint32_t timeValue_ms) {
-  float timerCompareValue = timeValue_ms / timerTickPeriod_ms;  // Determine how many ticks to reach the sleepInterval
-  uint16_t timerCompareValueInt = roundf(timerCompareValue);    // Calculate the integar part of the timer register
+  float timerCompareValue = timeValue_ms / lptimTickPeriodValue;  // Determine how many ticks to reach the sleepInterval
+  uint32_t timerCompareValueInt = roundf(timerCompareValue);      // Calculate the integar part of the timer register
   return timerCompareValueInt;
 }
 
@@ -249,8 +263,8 @@ uint32_t convertTimeToTicks(uint32_t timeValue_ms) {
  * @param[in]  timeoutValue -> Timeout register value.
  * @retval Equivalent time value in millisseconds.
  */
-uint32_t convertTicksToTime(uint16_t timeoutValue) {
-  float timeValueMilliseconds = (float)(timeoutValue * timerTickPeriod_ms);
+uint32_t convertTicksToTime(uint32_t timeoutValue) {
+  float timeValueMilliseconds = (float)(timeoutValue * lptimTickPeriodValue);
   uint32_t timeValueIntegerMilliseconds = roundf(timeValueMilliseconds);
   return timeValueIntegerMilliseconds;
 }
