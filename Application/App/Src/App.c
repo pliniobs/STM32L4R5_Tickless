@@ -7,6 +7,7 @@
 #include "stm32l4xx_hal.h"
 #include "stm32l4xx_hal_gpio.h"
 #include "stm32l4xx_hal_lptim.h"
+#include "stm32l4xx_hal_rcc.h"
 #include "task.h"
 #include "timers.h"
 
@@ -29,45 +30,45 @@ void Configure_UART(void);
 void App_Init(void) {
   /* Create the queue receive task as described in the comments at the top
   of this    file. */
-  if (xTaskCreate(/* The function that implements the task. */
-                  prvLEDBlueTask,
-                  /* Text name for the task, just to help debugging. */
-                  "LED BLUE",
-                  /* The size (in words) of the stack that should be created
-                  for the task. */
-                  configMINIMAL_STACK_SIZE + 256,
-                  /* A parameter that can be passed into the task.  Not used
-                  in this simple demo. */
-                  NULL,
-                  /* The priority to assign to the task.  tskIDLE_PRIORITY
-                  (which is 0) is the lowest priority.  configMAX_PRIORITIES - 1
-                  is the highest priority. */
-                  tskIDLE_PRIORITY + 2,
-                  /* Used to obtain a handle to the created task.  Not used in
-                  this simple demo, so set to NULL. */
-                  NULL) != pdPASS) {
-    while (1);
-  }
+  // if (xTaskCreate(/* The function that implements the task. */
+  //                 prvLEDBlueTask,
+  //                 /* Text name for the task, just to help debugging. */
+  //                 "LED BLUE",
+  //                 /* The size (in words) of the stack that should be created
+  //                 for the task. */
+  //                 configMINIMAL_STACK_SIZE + 256,
+  //                 /* A parameter that can be passed into the task.  Not used
+  //                 in this simple demo. */
+  //                 NULL,
+  //                 /* The priority to assign to the task.  tskIDLE_PRIORITY
+  //                 (which is 0) is the lowest priority.  configMAX_PRIORITIES - 1
+  //                 is the highest priority. */
+  //                 tskIDLE_PRIORITY + 2,
+  //                 /* Used to obtain a handle to the created task.  Not used in
+  //                 this simple demo, so set to NULL. */
+  //                 NULL) != pdPASS) {
+  //   while (1);
+  // }
 
-  if (xTaskCreate(/* The function that implements the task. */
-                  prvLEDGreenTask,
-                  /* Text name for the task, just to help debugging. */
-                  "LED GREEN",
-                  /* The size (in words) of the stack that should be created
-                  for the task. */
-                  configMINIMAL_STACK_SIZE + 256,
-                  /* A parameter that can be passed into the task.  Not used
-                  in this simple demo. */
-                  NULL,
-                  /* The priority to assign to the task.  tskIDLE_PRIORITY
-                  (which is 0) is the lowest priority.  configMAX_PRIORITIES - 1
-                  is the highest priority. */
-                  tskIDLE_PRIORITY + 2,
-                  /* Used to obtain a handle to the created task.  Not used in
-                  this simple demo, so set to NULL. */
-                  NULL) != pdPASS) {
-    while (1);
-  }
+  // if (xTaskCreate(/* The function that implements the task. */
+  //                 prvLEDGreenTask,
+  //                 /* Text name for the task, just to help debugging. */
+  //                 "LED GREEN",
+  //                 /* The size (in words) of the stack that should be created
+  //                 for the task. */
+  //                 configMINIMAL_STACK_SIZE + 256,
+  //                 /* A parameter that can be passed into the task.  Not used
+  //                 in this simple demo. */
+  //                 NULL,
+  //                 /* The priority to assign to the task.  tskIDLE_PRIORITY
+  //                 (which is 0) is the lowest priority.  configMAX_PRIORITIES - 1
+  //                 is the highest priority. */
+  //                 tskIDLE_PRIORITY + 2,
+  //                 /* Used to obtain a handle to the created task.  Not used in
+  //                 this simple demo, so set to NULL. */
+  //                 NULL) != pdPASS) {
+  //   while (1);
+  // }
 
   GPIO_InitTypeDef GPIO_InitStruct = {0};
 
@@ -87,6 +88,16 @@ void App_Init(void) {
   GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : PA8 */
+  GPIO_InitStruct.Pin = GPIO_PIN_8;
+  GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+  GPIO_InitStruct.Alternate = GPIO_AF0_MCO;
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+  HAL_RCC_MCOConfig(RCC_MCO1, RCC_MCO1SOURCE_LSE, RCC_MCODIV_1);
 
   /* EXTI interrupt init*/
   HAL_NVIC_SetPriority(EXTI15_10_IRQn, 5, 0);
@@ -141,10 +152,10 @@ static void prvLOADTask(void *pvParameters) {
   for (;;) {
     /* Simulate load */
     gpioWritePin(BSP_LED_Red_GPIO_Port, BSP_LED_Red_Pin, 1);
-    vTaskDelay(pdMS_TO_TICKS(300));
+    HAL_Delay(2000);  // vTaskDelay(pdMS_TO_TICKS(300));
     gpioWritePin(BSP_LED_Red_GPIO_Port, BSP_LED_Red_Pin, 0);
 
-    vTaskDelay(pdMS_TO_TICKS(3000));
+    vTaskDelay(pdMS_TO_TICKS(5000));
   }
 }
 
@@ -157,8 +168,7 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin) {
 void Configure_UART(void) {
   GPIO_InitTypeDef GPIO_InitStruct = {0};
   RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
-  UART_WakeUpTypeDef WakeUpSelection = {
-      .WakeUpEvent = UART_WAKEUP_ON_STARTBIT};
+
   /** Initializes the peripherals clock
    */
   PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_LPUART1;
@@ -211,31 +221,40 @@ void Configure_UART(void) {
     Error_Handler();
   }
 
-  /* define o evento de wake-up:
-   * especifica wake-up no bit de início */
+  /**
+   *  LPUART preparation for Low Power operation
+   *
+   */
 
+  /* Setup the wakeup event for LPUART */
+  UART_WakeUpTypeDef WakeUpSelection = {
+      .WakeUpEvent = UART_WAKEUP_ON_STARTBIT};
   if (HAL_UARTEx_StopModeWakeUpSourceConfig(&hlpuart1, WakeUpSelection) != HAL_OK) {
     Error_Handler();
   }
 
-  /* garante que nenhuma transferência LPUART esteja em andamento */
+  /* Enable LPUART RX Not Empty Interrupt to trigger wakeup */
+  __HAL_UART_ENABLE_IT(&hlpuart1, UART_IT_RXNE);
+
+  /* Ensure no transfers are ongoing */
   while (__HAL_UART_GET_FLAG(&hlpuart1, USART_ISR_BUSY) == SET);
 
-  /* garante que o LPUART esteja pronto para receber */
+  /* Ensure the LPUART is ready to receive */
   while (__HAL_UART_GET_FLAG(&hlpuart1, USART_ISR_REACK) == RESET);
 
-  /* Limpa a flag de Wake UP do LPUART */
+  /* Clear the LPUART wakeup flag */
   __HAL_UART_CLEAR_FLAG(&hlpuart1, UART_CLEAR_WUF);
 
-  /* Habilita a interrupção de Wake UP do LPUART do modo STOP */
+  /* Enable Wakeup from stop mode interrupt for the LPUART */
   __HAL_UART_ENABLE_IT(&hlpuart1, UART_IT_WUF);
 
-  /* Mantém o clock UART habilitado no modo stop */
-  // HAL_UARTEx_EnableClockStopMode(&hlpuart1); --> se usar, aumenta o consumo de corrente
-
-  /* habilita o wake-up do MCU pelo LPUART */
+  /*Enable Wakeup of MCU from the LPUART */
   HAL_UARTEx_EnableStopMode(&hlpuart1);
 
+  /**
+   *
+   * Data receiving setup
+   */
   HAL_UART_Receive_IT(&hlpuart1, &RX_Data, 1);  // Start the data reception
 }
 
@@ -250,5 +269,10 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
 }
 
 void LPUART1_IRQHandler(void) {
+  /* Check if it's a wakeup or standard RXNE interrupt */
+  if (__HAL_UART_GET_FLAG(&hlpuart1, UART_FLAG_WUF) != RESET) {
+    __HAL_UART_CLEAR_FLAG(&hlpuart1, UART_CLEAR_WUF);  // Clear Wakeup Flag
+  }
+
   HAL_UART_IRQHandler(&hlpuart1);
 }

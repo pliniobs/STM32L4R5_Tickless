@@ -46,7 +46,7 @@ const uint32_t lptimDefaultReloadValue = (uint32_t)(((1000.0f / (float)configTIC
 const uint32_t lptimMaxReloadValue = configTIMER_MAX_PERIOD - 10;
 
 extern void SystemClock_Config(void);  // STM32 Cube HAL generated function to configure the system clock
-
+extern void SYSCLKConfig_STOP(void);
 /**
  * @brief FREERTOS weak function to manage the Tick Function.
  *
@@ -102,7 +102,7 @@ void LPTIM1_IRQHandler(void) {
 
   if (xTaskGetSchedulerState() != taskSCHEDULER_NOT_STARTED) {
     xPortSysTickHandler();  // Call the FreeRTOS tick handler to increment the tick count and perform context switching if necessary
-    ucTickFlag = pdFALSE;
+    ucTickFlag = pdTRUE;
   }
 
   // Restart the LPTIM with the default tick rate set on configTICK_RATE_HZ
@@ -214,7 +214,7 @@ void prvEnterSleepMode(void) {
   HAL_PWREx_EnterSTOP1Mode(PWR_STOPENTRY_WFI);  // Enter STOP1 mode, will wake on LPTIM interrupt or any other enabled interrupt
 
   /* Reconfigure the system clock */
-  // NODE_ClockReconfig();
+  SYSCLKConfig_STOP();
 
   HAL_ResumeTick();
 }
